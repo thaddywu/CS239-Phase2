@@ -181,6 +181,25 @@ class CallAnalysisTests(unittest.TestCase):
             analyze_call(timeline, value["events"][1]["id"], "effect",
                          lambda *_: json.dumps(dict(answer="Wrong event.", eventIds=[value["events"][0]["id"]], limitations=[])))
 
+    def test_repair_after_wrong_event_id_states_the_expected_list(self):
+        timeline, value = self.capture()
+        event = value["events"][1]
+        valid, repair_prompts = self.model([]), []
+
+        def generate(stage, prompt):
+            if stage != "call-analysis-answer":
+                return valid(stage, prompt)
+            if "\nRepair this candidate: " in prompt:
+                repair_prompts.append(prompt)
+            return json.dumps(dict(answer="Wrong event.", eventIds=[value["events"][0]["id"]], limitations=[]))
+
+        with self.assertRaises(ValueError):
+            analyze_call(timeline, event["id"], "decision", generate)
+        self.assertEqual(len(repair_prompts), 2)
+        for prompt in repair_prompts:
+            error = json.loads(prompt.split("\nRepair this candidate: ", 1)[1])["error"]
+            self.assertIn(f"eventIds must be exactly {json.dumps([event['id']])}", error)
+
     def test_answer_repairs_do_not_rerun_queries_or_change_native_evidence(self):
         timeline, value = self.capture()
         event = value["events"][1]
