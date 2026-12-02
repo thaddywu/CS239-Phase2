@@ -168,6 +168,22 @@ class CallAnalysisTests(unittest.TestCase):
             analyze_call(timeline, value["events"][0]["id"], "conditions",
                          lambda *_: json.dumps(dict(queries=[dict(query=query, explanation="Ownership.", displayColumns=["InventedColumn"])])))
 
+    def test_nine_display_columns_are_rejected_with_the_valid_columns_listed(self):
+        timeline, value = self.capture()
+        query = '?- Request(Q,A,E), Parameter(Q,"document",D), Owner(D,Owner).'
+        queries = lambda columns: json.dumps(dict(queries=[dict(query=query, explanation="Ownership.", displayColumns=columns)]))
+        prompts = []
+
+        def generate(stage, prompt):
+            prompts.append(prompt)
+            return queries([f"Column{i}" for i in range(9)])
+
+        with self.assertRaises(ValueError):
+            analyze_call(timeline, value["events"][0]["id"], "conditions", generate)
+        error = json.loads(prompts[1].split("\nRepair this candidate: ", 1)[1])["error"]
+        self.assertIn("one to eight", error)
+        self.assertIn("Owner", error)
+
     def test_replay_mismatch_stops_explanation(self):
         timeline, value = self.capture()
         with patch("policyweave.analysis.call_analysis.TrajectorySession.replay", return_value=dict(matches=False)):
