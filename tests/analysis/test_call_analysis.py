@@ -248,6 +248,36 @@ class CallAnalysisTests(unittest.TestCase):
         self.assertEqual(result["eventIds"], [event["id"]])
         self.assertEqual(timeline.export(), original)
 
+    def test_http_reports_an_unusable_model_answer_as_a_model_error(self):
+        timeline, value = self.capture()
+        valid = self.model([])
+
+        def generate(stage, prompt):
+            if stage != "call-analysis-answer":
+                return valid(stage, prompt)
+            return json.dumps(dict(answer="Wrong event.", eventIds=[value["events"][0]["id"]], limitations=[]))
+
+        server = AnalysisServer(("127.0.0.1", 0), value, generate)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            request = Request(f"http://127.0.0.1:{server.server_port}/api/analysis/explain",
+                              data=json.dumps(dict(trajectoryId=timeline.identity, eventId=value["events"][1]["id"],
+                                                   templateId="decision")).encode(),
+                              headers={"Content-Type": "application/json", "X-Study-Token": server.token})
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(request, timeout=10)
+            self.assertEqual(caught.exception.code, 502)
+            message = json.load(caught.exception)["error"]
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+        self.assertTrue(message.startswith("The analysis model returned no valid answer: "))
+        self.assertIn("eventIds must be exactly", message)
+        self.assertNotIn("call-analysis-answer", message)
+        self.assertNotIn("Query is outside", message)
+
     def test_http_owns_four_questions_and_rejects_free_text_and_tampered_presets(self):
         timeline, value = self.capture()
         seen = []

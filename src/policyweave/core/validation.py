@@ -32,6 +32,14 @@ def parse_json(raw, *, max_chars=200_000):
     return value
 
 
+class ModelOutputError(ValueError):
+    """The model gave no valid answer within the repair attempts."""
+
+    def __init__(self, stage, reason):
+        super().__init__(f"{stage} failed structural validation: {reason}")
+        self.reason = reason
+
+
 def checked(stage, payload, validate, generate, record):
     prompt = json.dumps(payload, ensure_ascii=False)
     for attempt in range(3):
@@ -43,7 +51,7 @@ def checked(stage, payload, validate, generate, record):
             entry["error"] = str(error)
             record(entry)
             if attempt == 2:
-                raise ValueError(f"{stage} failed structural validation: {str(error)[:1800]}") from error
+                raise ModelOutputError(stage, str(error)[:1800]) from error
             prompt = (
                 json.dumps(payload, ensure_ascii=False)
                 + "\nRepair this candidate: "

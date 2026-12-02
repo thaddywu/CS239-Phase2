@@ -149,7 +149,7 @@ def main():
                 assert page.request.get(base + "/api/analysis/export").json() == trajectory
                 fail = True
                 page.get_by_role("button", name="Analysis", exact=True).click()
-                expect(page.locator("#call-answer")).to_contain_text("Analysis failed")
+                expect(page.locator("#call-answer .call-error")).to_contain_text("ERROR: Analysis failed")
                 expect(page.locator("#call-status")).to_be_empty()
                 expect(page.locator("#call-answer")).not_to_contain_text("synthetic-private-model-error")
                 expect(page.get_by_role("button", name="Analysis", exact=True)).to_be_enabled()
