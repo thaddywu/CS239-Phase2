@@ -6,6 +6,8 @@ import json
 import os
 import uuid
 
+IGNORED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+
 
 def save(path, value):
     path = Path(path)
@@ -38,5 +40,5 @@ def files(directory):
         for p in directory.rglob("*")
         if p.is_file()
         and not p.is_symlink()
-        and not set(p.relative_to(directory).parts) & {".git", "__pycache__"}
+        and not set(p.relative_to(directory).parts) & IGNORED_DIRS
     }

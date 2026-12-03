@@ -15,6 +15,7 @@ from policyweave.adapters.model_settings import (
     OPENAI_DEFAULTS as DEFAULTS,
     load_connection as load_connection_file,
 )
+from policyweave.core.artifacts import IGNORED_DIRS
 from .codex import CodexPort, artifact_text, files, save
 
 POLICY_NAMES = {"policy.md", "policies.md"}
@@ -115,7 +116,7 @@ def clean_candidate(candidate, destination, policy=None):
     shutil.copytree(
         candidate,
         destination,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"),
+        ignore=shutil.ignore_patterns("*.pyc", *IGNORED_DIRS),
     )
     for path in destination.rglob("*"):
         if path.is_file() and path.name.lower() in POLICY_NAMES:
