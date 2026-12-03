@@ -15,6 +15,7 @@ from policyweave.analysis.call_analysis import analyze_call, call_questions
 from policyweave.analysis.log_query import LogQuerySession, project
 from policyweave.core.artifacts import save, artifact_text
 from policyweave.core.policy import fingerprint
+from policyweave.core.validation import ModelOutputError
 from policyweave._paths import state_directory
 from .server import Handler, Server
 
@@ -388,6 +389,9 @@ class AnalysisHandler(Handler):
 
         try:
             status, response = run()
+        except ModelOutputError as error:
+            saved = dict(error=str(error))
+            status, response = 502, {"error": f"The analysis model returned no valid answer: {error.reason}"}
         except (ValueError, TypeError, KeyError, OverflowError):
             saved = dict(error="Invalid read-only query or analysis contract.")
             status, response = (

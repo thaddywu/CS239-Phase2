@@ -72,6 +72,7 @@ input::placeholder{color:var(--muted-foreground)}
 .detail-title{font-size:16px;letter-spacing:-.015em;font-weight:600;line-height:1.6;margin:12px 0;overflow-wrap:anywhere}
 .subtle{font-size:11px;line-height:1.7;color:var(--muted-foreground)}
 .content{font-size:13px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.call-error{color:var(--destructive)}
 .content code{font-family:var(--mono);font-size:11px}
 .detail-section{margin:20px 0 0}
 .detail-section>summary{font-size:11px;color:var(--muted-foreground);line-height:1.8}

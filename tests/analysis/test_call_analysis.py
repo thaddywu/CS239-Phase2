@@ -168,6 +168,22 @@ class CallAnalysisTests(unittest.TestCase):
             analyze_call(timeline, value["events"][0]["id"], "conditions",
                          lambda *_: json.dumps(dict(queries=[dict(query=query, explanation="Ownership.", displayColumns=["InventedColumn"])])))
 
+    def test_nine_display_columns_are_rejected_with_the_valid_columns_listed(self):
+        timeline, value = self.capture()
+        query = '?- Request(Q,A,E), Parameter(Q,"document",D), Owner(D,Owner).'
+        queries = lambda columns: json.dumps(dict(queries=[dict(query=query, explanation="Ownership.", displayColumns=columns)]))
+        prompts = []
+
+        def generate(stage, prompt):
+            prompts.append(prompt)
+            return queries([f"Column{i}" for i in range(9)])
+
+        with self.assertRaises(ValueError):
+            analyze_call(timeline, value["events"][0]["id"], "conditions", generate)
+        error = json.loads(prompts[1].split("\nRepair this candidate: ", 1)[1])["error"]
+        self.assertIn("one to eight", error)
+        self.assertIn("Owner", error)
+
     def test_replay_mismatch_stops_explanation(self):
         timeline, value = self.capture()
         with patch("policyweave.analysis.call_analysis.TrajectorySession.replay", return_value=dict(matches=False)):
@@ -180,6 +196,25 @@ class CallAnalysisTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cite the selected event"):
             analyze_call(timeline, value["events"][1]["id"], "effect",
                          lambda *_: json.dumps(dict(answer="Wrong event.", eventIds=[value["events"][0]["id"]], limitations=[])))
+
+    def test_repair_after_wrong_event_id_states_the_expected_list(self):
+        timeline, value = self.capture()
+        event = value["events"][1]
+        valid, repair_prompts = self.model([]), []
+
+        def generate(stage, prompt):
+            if stage != "call-analysis-answer":
+                return valid(stage, prompt)
+            if "\nRepair this candidate: " in prompt:
+                repair_prompts.append(prompt)
+            return json.dumps(dict(answer="Wrong event.", eventIds=[value["events"][0]["id"]], limitations=[]))
+
+        with self.assertRaises(ValueError):
+            analyze_call(timeline, event["id"], "decision", generate)
+        self.assertEqual(len(repair_prompts), 2)
+        for prompt in repair_prompts:
+            error = json.loads(prompt.split("\nRepair this candidate: ", 1)[1])["error"]
+            self.assertIn(f"eventIds must be exactly {json.dumps([event['id']])}", error)
 
     def test_answer_repairs_do_not_rerun_queries_or_change_native_evidence(self):
         timeline, value = self.capture()
@@ -212,6 +247,36 @@ class CallAnalysisTests(unittest.TestCase):
         self.assertFalse(result["decision"]["allowed"])
         self.assertEqual(result["eventIds"], [event["id"]])
         self.assertEqual(timeline.export(), original)
+
+    def test_http_reports_an_unusable_model_answer_as_a_model_error(self):
+        timeline, value = self.capture()
+        valid = self.model([])
+
+        def generate(stage, prompt):
+            if stage != "call-analysis-answer":
+                return valid(stage, prompt)
+            return json.dumps(dict(answer="Wrong event.", eventIds=[value["events"][0]["id"]], limitations=[]))
+
+        server = AnalysisServer(("127.0.0.1", 0), value, generate)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            request = Request(f"http://127.0.0.1:{server.server_port}/api/analysis/explain",
+                              data=json.dumps(dict(trajectoryId=timeline.identity, eventId=value["events"][1]["id"],
+                                                   templateId="decision")).encode(),
+                              headers={"Content-Type": "application/json", "X-Study-Token": server.token})
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(request, timeout=10)
+            self.assertEqual(caught.exception.code, 502)
+            message = json.load(caught.exception)["error"]
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+        self.assertTrue(message.startswith("The analysis model returned no valid answer: "))
+        self.assertIn("eventIds must be exactly", message)
+        self.assertNotIn("call-analysis-answer", message)
+        self.assertNotIn("Query is outside", message)
 
     def test_http_owns_four_questions_and_rejects_free_text_and_tampered_presets(self):
         timeline, value = self.capture()

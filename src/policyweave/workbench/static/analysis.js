@@ -408,7 +408,7 @@ async function analyzeCall() {
       recorded.append(el('summary','Recorded effects'),fields({Status:effects.outcome,'Operation started':effects.effectCalled,Result:effects.resultRecorded ? effects.result : 'Not recorded','Added facts':effects.changes?.added ?? 'Unknown','Removed facts':effects.changes?.removed ?? 'Unknown'}));output.append(recorded);
     }
     output.append(translation);
-  }catch(error) {if(current===callTicket) {$('#call-status').textContent='';output.replaceChildren(el('p',error.name==='TimeoutError' ? 'Analysis request timed out. Try again.' : error.message,'content'));}}
+  }catch(error) {if(current===callTicket) {$('#call-status').textContent='';output.replaceChildren(el('p','ERROR: '+(error.name==='TimeoutError' ? 'Analysis request timed out. Try again.' : error.message),'content call-error'));}}
   finally {if(current===callTicket)$('#analyze-call').disabled=!callTemplate;}
 }
 function queryResult(result,title) {
