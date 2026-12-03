@@ -7,7 +7,12 @@ from policyweave.back_translation.execution import (
     describe_execution,
     split_direct_permissions,
 )
-from policyweave.back_translation.workflow import describe_checks, execution_workflow, validate_presentation
+from policyweave.back_translation.workflow import (
+    describe_checks,
+    execution_workflow,
+    validate_chains,
+    validate_presentation,
+)
 
 
 class ExecutionTests(unittest.TestCase):
@@ -90,6 +95,32 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(aligned[1]["procedureIds"], [])
         self.assertIn("error", records[0])
         self.assertEqual(len(calls), 5)
+
+    def test_branches_may_cite_other_installed_rules_but_not_unknown_ones(self):
+        rules = [
+            dict(id="r1", datalog='Allow(Q) :- Request(Q, "student", "read").'),
+            dict(id="r2", datalog='Deny(Q, "late") :- Request(Q, "student", "read").'),
+        ]
+        evidence = {"adapter.py": "check before read"}
+        check = dict(
+            id="read",
+            title="Read",
+            ruleIds=["r1"],
+            reads=[],
+            conditions=["Student caller"],
+            branches=[
+                dict(ruleIds=["r2"], condition="A Deny applies.", outcome="Deny overrides.")
+            ],
+            enforcement="Before read",
+            dependencies=[],
+            gaps=[],
+            evidence=[dict(file="adapter.py", quote="check before read")],
+        )
+        deny = dict(check, id="deny", ruleIds=["r2"], branches=[])
+        validate_chains(dict(checks=[deepcopy(check), deny], limitations=[], unresolvedInputs=[]), rules, evidence)
+        check["branches"][0]["ruleIds"] = ["r3"]
+        with self.assertRaisesRegex(ValueError, "installed rule references"):
+            validate_chains(dict(checks=[check, deny], limitations=[], unresolvedInputs=[]), rules, evidence)
 
     def test_presentation_cannot_reassign_checks_or_replace_frozen_evidence(self):
         rules = [dict(id="r1", datalog='Allow(Q) :- Request(Q, "student", "read").')]

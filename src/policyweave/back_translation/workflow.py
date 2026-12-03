@@ -47,6 +47,7 @@ def validate_chains(value, rules, evidence):
     checks = value.get("checks")
     if not isinstance(checks, list) or not 1 <= len(checks) <= 80:
         raise ValueError("Return 1–80 independently reviewable checks.")
+    rule_ids = {rule["id"] for rule in rules}
     procedures = []
     for check in checks:
         if not isinstance(check, dict):
@@ -67,12 +68,12 @@ def validate_chains(value, rules, evidence):
             if (
                 not isinstance(branch, dict)
                 or not isinstance(branch.get("ruleIds"), list)
-                or not set(branch["ruleIds"]) <= set(check["ruleIds"])
+                or not set(branch["ruleIds"]) <= rule_ids
                 or not bounded(branch.get("condition"), 4000)
                 or not bounded(branch.get("outcome"), 4000)
             ):
                 raise ValueError(
-                    "Branches need local rule references, condition and actual outcome."
+                    "Branches need installed rule references, condition and actual outcome."
                 )
         procedures.append(
             dict(
