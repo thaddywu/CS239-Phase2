@@ -17,6 +17,10 @@ NAME = re.compile(r"[A-Za-z][A-Za-z_0-9]*\Z")
 TOKEN = re.compile(
     r'\s+|//[^\n]*|%[^\n]*|"(?:\\.|[^"\\])*"|:-|\?-|!=|<=|>=|[<>]|[A-Za-z_][A-Za-z_0-9]*|-?\d+(?:\.\d+)?|[(),.]'
 )
+VARIABLE_HINT = (
+    " Variables are bare names starting with a capital letter (Actor, not ?Actor);"
+    " ?- only opens a query."
+)
 
 
 def read_query(binding, source):
@@ -89,7 +93,10 @@ def parse(source, *, query=False):
     while offset < len(source):
         match = TOKEN.match(source, offset)
         if not match:
-            raise ValueError("Unsupported Datalog syntax.")
+            raise ValueError(
+                "Unsupported Datalog syntax."
+                + (VARIABLE_HINT if source[offset] == "?" else "")
+            )
         token, offset = match[0], match.end()
         if not token.isspace() and not token.startswith(("//", "%")):
             tokens.append(token)

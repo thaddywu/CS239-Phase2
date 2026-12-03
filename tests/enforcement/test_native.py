@@ -196,6 +196,12 @@ class NativeTests(unittest.TestCase):
             {decode(a["args"][0]) for a in closure if a["predicate"] == "Seen"}, {"10"}
         )
 
+    def test_question_mark_variable_error_names_the_variable_syntax(self):
+        with self.assertRaisesRegex(ValueError, "capital letter.*not \\?Actor"):
+            parse("?- Request(Q, ?Actor, Action).", query=True)
+        with self.assertRaisesRegex(ValueError, "^Unsupported Datalog syntax.$"):
+            parse("?- Request(Q, $).", query=True)
+
     def test_simple_connection_updates_facts_and_recomputes_derived_rows(self):
         grants, calls = [f("Grant", "reader", "item")], []
 
