@@ -167,6 +167,23 @@ class NativeTests(unittest.TestCase):
             with self.subTest(source=bad), self.assertRaises(ValueError):
                 compile_policy(binding(), bad)
 
+    def test_rejection_reports_a_bounded_excerpt_of_the_engine_stderr(self):
+        rules, _ = parse("Ready(X) :- Probe(X).")
+        cases = {
+            "printf 'failed to locate mcpp \\303\\251 \\377' >&2; head -c 2000 /dev/zero | tr '\\0' x >&2": "failed to locate mcpp",
+            "true": "no diagnostic output",
+        }
+        for body, expected in cases.items():
+            with self.subTest(expected=expected), TemporaryDirectory() as directory:
+                script = Path(directory) / "souffle"
+                script.write_text(f"#!/bin/sh\n{body}\nexit 134\n")
+                script.chmod(0o755)
+                with patch.dict(os.environ, {"PATH": directory + os.pathsep + os.environ["PATH"]}):
+                    with self.assertRaises(RuntimeError) as caught:
+                        Souffle().evaluate([f("Probe", "c:ready")], rules)
+                self.assertIn(expected, str(caught.exception))
+                self.assertLess(len(str(caught.exception)), 700)
+
     def test_symbols_and_native_integer_comparisons(self):
         values = [
             "UPPERCASE",
