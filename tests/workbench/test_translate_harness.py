@@ -125,6 +125,18 @@ class HarnessTranslationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "assertions"):
             validate_translation(SOURCE.replace("    pass", "    assert False"), value)
 
+    def test_names_the_translation_never_defines_are_rejected(self):
+        original = "import asyncio\n\ndef start_app():\n    return asyncio.run(go())\n"
+        adapted = "def start_app():\n    return asyncio.run(go())\n\ndef _policyweave_execute(*args):\n    return True\n"
+        value = dict(source=adapted, cases=["S02"], startupFunctions=["start_app"], limitations=[])
+        with self.assertRaisesRegex(ValueError, "asyncio"):
+            validate_translation(original, value)
+        value["source"] = "import asyncio\n\n" + adapted
+        with self.assertRaisesRegex(ValueError, "go"):
+            validate_translation(original, value)
+        value["source"] = "import asyncio\n\nasync def go(): pass\n\n" + adapted
+        validate_translation(original, value)
+
     def test_existing_output_is_retained_without_a_model_call(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

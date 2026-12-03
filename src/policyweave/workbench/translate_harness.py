@@ -2,11 +2,13 @@
 
 import argparse
 import ast
+import builtins
 from collections import Counter
 import json
 import os
 from pathlib import Path
 import re
+import symtable
 
 from policyweave.adapters.compatible import Connection
 from policyweave.adapters.model_settings import load_connection
@@ -89,6 +91,28 @@ def application_context(directory, imported=()):
     return result
 
 
+# Module names the generated prefix and dispatch function bind, or the interpreter provides (3.14 adds
+# __conditional_annotations__ to modules that annotate inside conditionals).
+HOST_NAMES = {"APP_DIR", "INPUT_DIRECTORY", "ORIGINAL_APPLICATION", "PORTED_APPLICATION", "__file__", "__name__", "__doc__",
+              "__conditional_annotations__"}
+
+
+def _global_symbols(table, *, top=True):
+    """Every symbol that resolves to a module-level name, anywhere in the symbol table."""
+    own = [symbol for symbol in table.get_symbols() if top or symbol.is_global()]
+    return own + [symbol for child in table.get_children() for symbol in _global_symbols(child, top=False)]
+
+
+def _undefined_globals(source):
+    """Global names the source reads but never binds, other than builtins and host-supplied names."""
+    if any(isinstance(node, ast.ImportFrom) and node.names[0].name == "*" for node in ast.walk(ast.parse(source))):
+        return set()  # a star import binds names that cannot be listed statically
+    symbols = _global_symbols(symtable.symtable(source, "<harness>", "exec"))
+    bound = {s.get_name() for s in symbols if s.is_assigned() or s.is_imported() or s.is_namespace()}
+    read = {s.get_name() for s in symbols if s.is_referenced()}
+    return read - bound - set(dir(builtins)) - HOST_NAMES
+
+
 def validate_translation(original, value):
     if (not isinstance(value, dict) or set(value) != {"source", "cases", "startupFunctions", "limitations"}
             or not isinstance(value["source"], str) or len(value["source"].encode()) > 200_000
@@ -119,6 +143,8 @@ def validate_translation(original, value):
     if assertions - retained:
         raise ValueError("Original assertions must be retained.")
     compile(after, "<translated-harness>", "exec")
+    if missing := _undefined_globals(value["source"]):
+        raise ValueError("Translated harness uses names it never defines: " + ", ".join(sorted(missing)))
     return value
 
 
