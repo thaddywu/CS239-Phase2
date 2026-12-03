@@ -35,7 +35,7 @@ cd -- "$root"
 # and existing package repositories under the user's control.
 packages=()
 if command -v dpkg-query >/dev/null; then
-  for package in git ca-certificates dpkg util-linux libffi8 libgomp1 libncurses6 libtinfo6 libsqlite3-0 libstdc++6 libgcc-s1 zlib1g; do
+  for package in git ca-certificates dpkg util-linux mcpp libffi8 libgomp1 libncurses6 libtinfo6 libsqlite3-0 libstdc++6 libgcc-s1 zlib1g; do
     if [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true) != 'install ok installed' ]]; then
       packages+=("$package")
     fi
