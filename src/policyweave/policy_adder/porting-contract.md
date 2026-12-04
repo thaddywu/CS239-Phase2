@@ -207,6 +207,9 @@ and callback wrappers structurally. Put new helpers in `policy_port`; do not
 rewrite an original function or return a fabricated success/error to satisfy a
 test. This check rejects structural rewrites; it is not a proof that arbitrary
 helper code has no side effects. Other original assets/configuration stay intact.
+Tool caches and files matched by the original app's `.gitignore` are not counted
+as new files. A candidate's own `.gitignore` is never read, and a new `.gitignore`
+is itself reported as a new file.
 
 Every boundary referenced by supported/partial requirements must be instrumented
 for its supported scope. Their `calls` list identifies that implemented portion;

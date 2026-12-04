@@ -24,15 +24,13 @@ from policyweave.policy_viewer.alignment import align_execution
 from policyweave.adapters.model_proxy import ModelProxy
 from policyweave.adapters.coding import CodingAgent
 from policyweave.adapters.model_settings import CONNECTION_FILENAMES, load_connection
-from policyweave.core.artifacts import save, artifact_text, files
+from policyweave.core.artifacts import IGNORED_DIRS, save, artifact_text, files
 from policyweave.core.compilation import validate_rules
 from policyweave.core.validation import parse_json
 
 PACKAGE = Path(__file__).resolve().parents[1]
 CONTRACT = PACKAGE / "policy_adder/porting-contract.md"
-EXCLUDED = {
-    ".git",
-    "__pycache__",
+EXCLUDED = IGNORED_DIRS | {
     "node_modules",
     ".venv",
     "venv",

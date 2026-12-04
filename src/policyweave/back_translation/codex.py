@@ -4,13 +4,11 @@ import json
 import shutil
 import uuid
 from policyweave.adapters.model_settings import CONNECTION_FILENAMES
-from policyweave.core.artifacts import artifact_text, files, save
+from policyweave.core.artifacts import IGNORED_DIRS, artifact_text, files, save
 from policyweave.core.compilation import validate_rules
 from .workflow import execution_workflow
 
-EXCLUDED = {
-    ".git",
-    "__pycache__",
+EXCLUDED = IGNORED_DIRS | {
     "node_modules",
     ".venv",
     "venv",

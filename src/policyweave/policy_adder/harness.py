@@ -3,6 +3,10 @@
 import ast
 from copy import deepcopy
 import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
 
 from policyweave.core.artifacts import artifact_text, files, save
 from policyweave.core.policy import CATALOG, CORE, fingerprint
@@ -282,12 +286,37 @@ def _implemented_boundaries(plan, role=None):
             and (role is None or call.get("role", "gate") == role)}
 
 
+def _gitignored(original, names):
+    """Names matched by the original app's .gitignore files; the candidate's own are never read."""
+    sources = [p for p in Path(original).rglob(".gitignore") if p.is_file() and not p.is_symlink()]
+    if not sources or not names:
+        return set()
+    with TemporaryDirectory() as scratch:
+        for source in sources:
+            target = Path(scratch) / source.relative_to(original)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        subprocess.run(["git", "init", "-q", scratch], check=True)
+        found = subprocess.run(
+            ["git", "-C", scratch, "-c", "core.excludesFile=/dev/null", "check-ignore", "--no-index", "--stdin", "-z"],
+            input="\0".join(names) + "\0", capture_output=True, text=True,
+        )
+    return set(found.stdout.split("\0")) - {""}
+
+
+def new_files(output, candidate):
+    """Candidate files that are neither in the original app nor under policy_port/."""
+    original_names = set(json.loads(artifact_text(output, "source.json"))["files"])
+    names = [n for n in files(candidate) if n not in original_names and not n.startswith("policy_port/")]
+    ignorable = _gitignored(output / "original", [n for n in names if Path(n).name != ".gitignore"])
+    return sorted(set(names) - ignorable)
+
+
 def candidate_errors(port, candidate=None):
     """Enforce frozen artifacts and prevent generated alternate policy constructors."""
     plan = assert_frozen(port)
     candidate = candidate or port.output / "candidate"
     errors = []
-    original_names = set(json.loads(artifact_text(port.output, "source.json"))["files"])
     inventory = json.loads(artifact_text(port.output, "inventory.json"))
     planned = _implemented_boundaries(plan)
     for boundary in inventory["boundaries"]:
@@ -297,8 +326,10 @@ def candidate_errors(port, candidate=None):
         after = _symbol(artifact_text(candidate, boundary["file"]), boundary["symbol"])
         if ast.dump(before) == ast.dump(after):
             errors.append("Planned boundary is not instrumented in the candidate: " + boundary["id"])
-    if any(n not in original_names and not n.startswith("policy_port/") for n in files(candidate)):
-        errors.append("New implementation files must stay inside policy_port.")
+    if stray := new_files(port.output, candidate):
+        named = ", ".join(stray[:5]) + (f" and {len(stray) - 5} more" if len(stray) > 5 else "")
+        errors.append(f"New implementation files must stay inside policy_port: {named}. "
+                      "Generated files are ignored if the original app's .gitignore lists them.")
     for name in ("binding.py", "rules.dl"):
         if artifact_text(candidate, "policy_port/" + name) != artifact_text(port.output / "candidate", "policy_port/" + name):
             errors.append("Published fixed policy files changed.")
