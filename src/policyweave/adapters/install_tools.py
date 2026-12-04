@@ -134,6 +134,8 @@ def prepare(provider, directory):
         raise ValueError("Automatic native-tool installation supports Linux x86_64; see docs/setup.md.")
     if not shutil.which("prlimit") or not shutil.which("dpkg-deb"):
         raise ValueError("Install util-linux and dpkg before preparing native tools.")
+    if not shutil.which("mcpp") and not shutil.which("gcc"):
+        raise ValueError("Souffle needs a C pre-processor; install mcpp or gcc (for example, apt-get install mcpp).")
     directory.mkdir(parents=True, exist_ok=True)
     engine = shutil.which("souffle")
     if not engine or not engine_ready(engine):
