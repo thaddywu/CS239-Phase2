@@ -165,8 +165,8 @@ def main():
     args = parser.parse_args()
     try:
         prepare(args.provider, Path(sys.executable).parent)
-    except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError):
-        parser.exit(1, "Native tool setup failed. See docs/setup.md for manual installation.\n")
+    except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"Native tool setup failed: {error}\nSee docs/setup.md for manual installation.\n")
 
 
 if __name__ == "__main__":
