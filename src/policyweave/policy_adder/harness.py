@@ -327,7 +327,8 @@ def candidate_errors(port, candidate=None):
         if ast.dump(before) == ast.dump(after):
             errors.append("Planned boundary is not instrumented in the candidate: " + boundary["id"])
     if new_files(port.output, candidate):
-        errors.append("New implementation files must stay inside policy_port.")
+        errors.append("New implementation files must stay inside policy_port. "
+                      "Generated files are ignored if the original app's .gitignore lists them.")
     for name in ("binding.py", "rules.dl"):
         if artifact_text(candidate, "policy_port/" + name) != artifact_text(port.output / "candidate", "policy_port/" + name):
             errors.append("Published fixed policy files changed.")
