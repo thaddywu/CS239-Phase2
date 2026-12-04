@@ -243,6 +243,11 @@ def stratify(rules):
     raise ValueError("Unstratified negation.")
 
 
+def stderr_excerpt(path, limit=500):
+    with path.open("rb") as stream:
+        return stream.read(limit).decode(errors="replace").strip() or "no diagnostic output"
+
+
 class Souffle:
     """Requires the `souffle` and `prlimit` executables on PATH; no Node dependency."""
 
@@ -348,7 +353,8 @@ class Souffle:
                     ) from None
             if result.returncode:
                 raise RuntimeError(
-                    "Soufflé rejected the program or exceeded its execution limits."
+                    "Soufflé rejected the program or exceeded its execution limits: "
+                    + stderr_excerpt(root / "stderr")
                 )
             paths = [root / (name + ".csv") for name in outputs]
             if sum(p.stat().st_size for p in paths) > 8_388_608:

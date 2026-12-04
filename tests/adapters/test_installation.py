@@ -83,6 +83,18 @@ class NativeToolTests(unittest.TestCase):
                 tools.link_tool(binary, environment, "claude")
             self.assertEqual((environment / "claude").read_text(), "user-owned launcher")
 
+    def test_prepare_names_both_preprocessors_when_neither_is_installed(self):
+        def which(name):
+            return None if name in {"mcpp", "gcc"} else "/usr/bin/" + name
+
+        with (
+            patch.object(tools.platform, "system", return_value="Linux"),
+            patch.object(tools.platform, "machine", return_value="x86_64"),
+            patch.object(tools.shutil, "which", side_effect=which),
+        ):
+            with self.assertRaisesRegex(ValueError, "mcpp or gcc"):
+                tools.prepare("both", Path(tempfile.gettempdir()))
+
     def test_node_launcher_is_not_mistaken_for_a_standalone_cli(self):
         with tempfile.TemporaryDirectory() as directory:
             wrapper = Path(directory) / "codex"

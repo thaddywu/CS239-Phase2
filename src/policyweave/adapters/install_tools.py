@@ -134,6 +134,8 @@ def prepare(provider, directory):
         raise ValueError("Automatic native-tool installation supports Linux x86_64; see docs/setup.md.")
     if not shutil.which("prlimit") or not shutil.which("dpkg-deb"):
         raise ValueError("Install util-linux and dpkg before preparing native tools.")
+    if not shutil.which("mcpp") and not shutil.which("gcc"):
+        raise ValueError("Souffle needs a C pre-processor; install mcpp or gcc (for example, apt-get install mcpp).")
     directory.mkdir(parents=True, exist_ok=True)
     engine = shutil.which("souffle")
     if not engine or not engine_ready(engine):
@@ -163,8 +165,8 @@ def main():
     args = parser.parse_args()
     try:
         prepare(args.provider, Path(sys.executable).parent)
-    except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError):
-        parser.exit(1, "Native tool setup failed. See docs/setup.md for manual installation.\n")
+    except (OSError, ValueError, KeyError, tarfile.TarError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"Native tool setup failed: {error}\nSee docs/setup.md for manual installation.\n")
 
 
 if __name__ == "__main__":

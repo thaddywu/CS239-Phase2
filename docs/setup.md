@@ -29,7 +29,7 @@ administrator to install missing system packages and enable Docker access.
 ```bash
 sudo apt-get update
 sudo apt-get install -y python3 python3-venv git curl ca-certificates \
-  dpkg util-linux libffi8 libgomp1 libncurses6 libtinfo6 libsqlite3-0 \
+  dpkg util-linux mcpp libffi8 libgomp1 libncurses6 libtinfo6 libsqlite3-0 \
   libstdc++6 libgcc-s1 zlib1g
 ```
 
@@ -107,7 +107,7 @@ host Python packages are not automatically inherited by containers.
 
 ## Development verification
 
-Use Python 3.10 or newer. The execution adapter targets Linux; its native runner needs `prlimit` and the libraries used by Soufflé. The review UI and structural tests can run without the engine.
+Use Python 3.10 or newer. The execution adapter targets Linux; its native runner needs `prlimit`, a C pre-processor (`mcpp` or `gcc`) and the libraries used by Soufflé. The review UI and structural tests can run without the engine.
 
 ```bash
 python3 -m venv .venv
