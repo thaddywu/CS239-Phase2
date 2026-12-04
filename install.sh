@@ -35,13 +35,17 @@ cd -- "$root"
 # and existing package repositories under the user's control.
 packages=()
 if command -v dpkg-query >/dev/null; then
-  for package in git ca-certificates dpkg util-linux mcpp libffi8 libgomp1 libncurses6 libtinfo6 libsqlite3-0 libstdc++6 libgcc-s1 zlib1g; do
+  for package in git ca-certificates dpkg util-linux libffi8 libgomp1 libncurses6 libtinfo6 libsqlite3-0 libstdc++6 libgcc-s1 zlib1g; do
     if [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true) != 'install ok installed' ]]; then
       packages+=("$package")
     fi
   done
 else
   fail 'Install the Ubuntu/Debian system prerequisites listed in the manual instructions.'
+fi
+# Soufflé needs mcpp or gcc. mcpp is in Ubuntu's universe repository, so fall back to gcc below.
+if ! command -v mcpp >/dev/null && ! command -v gcc >/dev/null; then
+  packages+=(mcpp)
 fi
 if [[ ! -x .venv/bin/python ]] && ! python3 -c 'import venv, ensurepip' 2>/dev/null; then
   packages+=(python3-venv)
@@ -54,6 +58,7 @@ if ((${#packages[@]})); then
     admin=(sudo)
   fi
   "${admin[@]}" apt-get update
+  apt-cache show mcpp >/dev/null 2>&1 || packages=("${packages[@]/mcpp/gcc}")
   "${admin[@]}" apt-get install -y --no-install-recommends "${packages[@]}"
 fi
 
