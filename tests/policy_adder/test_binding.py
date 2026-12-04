@@ -403,6 +403,23 @@ class BindingTests(unittest.TestCase):
         save(self.root / "workflow.json", dict(stages=dict(rules=dict(hash=fingerprint(self.rules)))))
         self.assertIn("Planned boundary is not instrumented in the candidate: tools", candidate_errors(port))
 
+    def test_new_files_outside_policy_port_are_named_in_the_error(self):
+        plan = self.validate()
+        for source in self.original.iterdir():
+            (self.root / "candidate" / source.name).write_text(source.read_text())
+        for name, value in [("source.json", {"files": files(self.original)}),
+                            ("inventory.json", self.inventory), ("binding-plan.json", plan)]:
+            save(self.root / name, value)
+        port = SimpleNamespace(output=self.root, runtime=self.framework)
+        _freeze(port, plan)
+        (self.root / "candidate/policy_port/rules.dl").write_text(self.rules)
+        save(self.root / "workflow.json", dict(stages=dict(rules=dict(hash=fingerprint(self.rules)))))
+        for name in ["lib/helper.py"] + [f"extra{i}.py" for i in range(6)]:
+            (self.root / "candidate" / name).parent.mkdir(exist_ok=True, parents=True)
+            (self.root / "candidate" / name).write_text("")
+        message = next(e for e in candidate_errors(port) if e.startswith("New implementation files must stay inside policy_port"))
+        self.assertIn("policy_port: extra0.py, extra1.py, extra2.py, extra3.py, extra4.py and 2 more.", message)
+
     def test_partial_scope_requires_native_gates_without_forcing_unsupported_boundaries(self):
         source = self.tool + '\nasync def confirm(resource):\n    return resource\n'
         (self.original / "tool.py").write_text(source)

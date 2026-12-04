@@ -326,8 +326,9 @@ def candidate_errors(port, candidate=None):
         after = _symbol(artifact_text(candidate, boundary["file"]), boundary["symbol"])
         if ast.dump(before) == ast.dump(after):
             errors.append("Planned boundary is not instrumented in the candidate: " + boundary["id"])
-    if new_files(port.output, candidate):
-        errors.append("New implementation files must stay inside policy_port. "
+    if stray := new_files(port.output, candidate):
+        named = ", ".join(stray[:5]) + (f" and {len(stray) - 5} more" if len(stray) > 5 else "")
+        errors.append(f"New implementation files must stay inside policy_port: {named}. "
                       "Generated files are ignored if the original app's .gitignore lists them.")
     for name in ("binding.py", "rules.dl"):
         if artifact_text(candidate, "policy_port/" + name) != artifact_text(port.output / "candidate", "policy_port/" + name):
